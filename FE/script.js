@@ -15,6 +15,7 @@ const downloadBtn = document.getElementById("downloadBtn"); //tombol download ca
 const photos = [];                                          //array hasil foto (album mentah)
 const frame = document.getElementById("frame");             //frame custom
 const cameraStatus = document.getElementById("cameraStatus");
+const faceCanvas = document.getElementById("faceCanvas");   //overlay kotak AI (digambar ai.js)
 
 // //State or variabel kontrol  (METODE LAMA)        
 // let currentFilter = "none";         // filter aktif diawal? (tidak) 
@@ -30,6 +31,7 @@ const STATE = {
     frame: null,
     retakeIndex: null,
     maxPhotos: 4,
+    aiBoxOnDownload: true,   //true = kotak AI ikut di hasil download/gallery, false = hasil bersih
 
     effects: {
         grain: false,
@@ -147,13 +149,10 @@ function updateLayoutButtons() {
     const frameButtons = document.querySelectorAll(".frame-btn");
 
     frameButtons.forEach(btn => {
-        if (btn.dataset.layout === STATE.layout){
-            btn.disabled = false;
-            btn.classList.remove("btn-secondary");
-        } else {
-            btn.disabled = true;
-            btn.classList.add("btn-secondary");
-        }
+        //tombol frame hanya aktif kalau cocok dengan layout ("No Frame" selalu boleh)
+        btn.disabled = btn.dataset.frame !== "" && btn.dataset.layout !== STATE.layout;
+        //frame yang sedang dipakai diberi highlight
+        btn.classList.toggle("active", btn.dataset.frame === (STATE.frame || ""));
     });
 }
 
@@ -161,6 +160,9 @@ document.querySelectorAll(".frame-btn").forEach(btn => {
     btn.addEventListener("click", () => {
 
         const framePath = btn.dataset.frame;
+
+        //pindahkan highlight ke frame yang diklik
+        document.querySelectorAll(".frame-btn").forEach(b => b.classList.toggle("active", b === btn));
 
         if (!framePath) {
             STATE.frame = null;
@@ -182,13 +184,7 @@ document.querySelectorAll(".effect-btn").forEach(btn => {
         STATE.effects[effectName] = !STATE.effects[effectName];
 
         // highlight tombol aktif
-        if (STATE.effects[effectName]) {
-            btn.classList.remove("btn-outline-dark");
-            btn.classList.add("btn-dark");
-        } else {
-            btn.classList.remove("btn-dark");
-            btn.classList.add("btn-outline-dark");
-        }
+        btn.classList.toggle("active", STATE.effects[effectName]);
     });
 });
 
@@ -198,13 +194,7 @@ function highlightActiveLayout() {
     const layoutButtons = document.querySelectorAll(".layout-btn");
 
     layoutButtons.forEach(btn => {
-        if (btn.dataset.layout === STATE.layout) {
-            btn.classList.remove("btn-outline-secondary");
-            btn.classList.add("btn-primary");
-        } else {
-            btn.classList.remove("btn-primary");
-            btn.classList.add("btn-outline-secondary");
-        }
+        btn.classList.toggle("active", btn.dataset.layout === STATE.layout);
     });
 }
 
@@ -282,11 +272,20 @@ function applyVignette() {
 
 // fungsi simpan foto as a data
 function savePhoto() {
+    //versi BERSIH (tanpa kotak AI) -> dipakai download kalau STATE.aiBoxOnDownload = false
     const data = canvas.toDataURL("image/png");
+
+    //versi PREVIEW: tempel kotak AI di atas foto (kalau AI mati, faceCanvas kosong)
+    let previewData = data;
+    if (faceCanvas.width > 0 && faceCanvas.height > 0) {
+        ctx.drawImage(faceCanvas, 0, 0, canvas.width, canvas.height);
+        previewData = canvas.toDataURL("image/png");
+    }
 
     //data foto
     const photoData = {
-        src: data,
+        src: data,              //bersih, untuk hasil akhir
+        previewSrc: previewData, //dengan kotak AI, untuk preview grid
         w: canvas.width,
         h: canvas.height,
         time: new Date()
@@ -297,7 +296,7 @@ function savePhoto() {
 
         photos[STATE.retakeIndex] = photoData;
         //update gambar di grid
-        photoGrid.children[STATE.retakeIndex].src = data;
+        photoGrid.children[STATE.retakeIndex].src = previewData;
         //hapus highlight
         photoGrid.children[STATE.retakeIndex].classList.remove("selected");
         //keluar dari mode retake
@@ -315,7 +314,7 @@ function savePhoto() {
     photos.push(photoData);
 
     const img = document.createElement("img");
-    img.src = data;
+    img.src = previewData;
     img.dataset.index = photos.length - 1;
 
     photoGrid.appendChild(img);
@@ -338,6 +337,9 @@ function savePhoto() {
 document.querySelectorAll("[data-filter]").forEach(btn => {
     btn.addEventListener("click", ()=> {
         STATE.filter = btn.dataset.filter;
+
+        //highlight filter yang dipilih
+        document.querySelectorAll("[data-filter]").forEach(b => b.classList.toggle("active", b === btn));
 
         video.className = "rounded shadow w-100";
         if (STATE.filter === "grayscale") {
@@ -368,13 +370,20 @@ resetBtn.addEventListener("click", () => {
     video.className = "rounded shadow w-100";
     framePreview.src = "";
     document.querySelectorAll(".effect-btn").forEach(btn => {
-        btn.classList.remove("btn-dark");
-        btn.classList.add("btn-outline-dark");
+        btn.classList.remove("active");
     });
+    //highlight balik ke "Normal" dan "No Frame"
+    document.querySelectorAll("[data-filter]").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.filter === "none");
+    });
+    updateLayoutButtons();
 
     captureBtn.disabled = false;
     captureBtn.classList.remove("opacity-50");
 });
+
+//kunci tombol frame sesuai layout awal sejak halaman dibuka
+updateLayoutButtons();
 
 
 // Logic Download Foto dari canvas
@@ -401,7 +410,7 @@ downloadBtn.onclick = () => {
 
     photos.forEach((p, index) => {
         const img = new Image();
-        img.src = p.src;
+        img.src = STATE.aiBoxOnDownload ? p.previewSrc : p.src;
         img.onload = () => {
             const col = index % layout.cols;
             const row = Math.floor(index/layout.cols);

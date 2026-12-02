@@ -170,14 +170,15 @@ function classifyExpression(blendshapes){
     // const surpriseScore = (surpriseMouth + surpriseEyes) / 2;
 
     //debugging output untuk memantau skor ekspresi wajah
-    console.log(
-        "Smile:", smileScore.toFixed(3),
-        "| Frown:", frownScore.toFixed(3),
-        "| Jaw:", surpriseMouth.toFixed(3),
-        "| Eyes:", surpriseEyes.toFixed(3),
-        "| Brow:", angryScore.toFixed(3),
-        "| Squint:", squintScore.toFixed(3)
-    );
+    //(dimatikan: jalan tiap frame ~30-60x/detik, buka lagi saat tuning threshold)
+    // console.log(
+    //     "Smile:", smileScore.toFixed(3),
+    //     "| Frown:", frownScore.toFixed(3),
+    //     "| Jaw:", surpriseMouth.toFixed(3),
+    //     "| Eyes:", surpriseEyes.toFixed(3),
+    //     "| Brow:", angryScore.toFixed(3),
+    //     "| Squint:", squintScore.toFixed(3)
+    // );
 
     //Threshold untuk menentukan ekspresi wajah berdasarkan skor f
     if (frownScore > 0.30 && smoothSmile < 0.20) {
@@ -251,7 +252,7 @@ function detectFace(){
                 //RESULTS
                 drawBoundingBox(box, expression);
 
-                console.log("Expression:", expression);
+                // console.log("Expression:", expression);   //debug: jalan tiap frame
             
             }
             else {

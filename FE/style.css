@@ -121,6 +121,106 @@ img {
     filter: sepia(100%);
 }
 
+/* ---------- Tombol halaman Camera ---------- */
+
+/* Shutter bulat ala kamera */
+.shutter-btn {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    border: 5px solid #fff;
+    background: #dc3545;
+    color: #fff;
+    font-size: 1.6rem;
+    box-shadow: 0 0 0 3px #dc3545, 0 6px 16px rgba(0,0,0,0.2);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+.shutter-btn:hover:not(:disabled) {
+    transform: scale(1.08);
+    box-shadow: 0 0 0 3px #dc3545, 0 10px 22px rgba(220,53,69,0.35);
+}
+.shutter-btn:active:not(:disabled) {
+    transform: scale(0.92);           /* efek "mengempis" saat diklik */
+}
+.shutter-btn:disabled {
+    background: #adb5bd;
+    box-shadow: 0 0 0 3px #adb5bd;
+    cursor: not-allowed;
+}
+
+/* Label kecil di atas grup tombol */
+.control-label {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #6c757d;
+    margin-bottom: 6px;
+}
+
+/* Chip pill: filter, frame, efek */
+.pb-chip {
+    border: 1.5px solid #ced4da;
+    background: #fff;
+    color: #343a40;
+    border-radius: 999px;
+    padding: 6px 16px;
+    font-size: 0.875rem;
+    transition: all 0.2s ease;
+}
+.pb-chip:hover:not(:disabled) {
+    border-color: #343a40;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+}
+.pb-chip.active {
+    background: #343a40;
+    border-color: #343a40;
+    color: #fff;
+}
+.pb-chip:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* Segmented toggle: pilihan layout */
+.pb-segmented {
+    display: inline-flex;
+    background: #f1f3f5;
+    border-radius: 999px;
+    padding: 4px;
+}
+.pb-segmented .layout-btn {
+    border: none;
+    background: transparent;
+    color: #495057;
+    border-radius: 999px;
+    padding: 6px 18px;
+    font-size: 0.875rem;
+    transition: all 0.2s ease;
+}
+.pb-segmented .layout-btn:hover {
+    color: #0d6efd;
+}
+.pb-segmented .layout-btn.active {
+    background: #0d6efd;
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(13,110,253,0.35);
+}
+
+/* Tombol Bootstrap biasa diberi transisi naik saat hover */
+.pb-btn {
+    border-radius: 999px;
+    padding-left: 20px;
+    padding-right: 20px;
+    transition: all 0.2s ease;
+}
+.pb-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 14px rgba(0,0,0,0.15);
+}
+
 
 /* Halaman About */
 /* ikon halaman about */

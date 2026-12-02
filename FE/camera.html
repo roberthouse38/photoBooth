@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Document</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="style.css">
 </head>
 
@@ -27,7 +28,7 @@
         <div class="row g-4">
             <!-- left column -->
             <div class="col-md-6 text-center">
-                <h3 class="text-white mb-3">Camera</h3>
+                <h3 class="mb-3">Camera</h3>
    
                 <!-- FRAME NYA -->
                 <div class="photo-wrapper">
@@ -38,46 +39,48 @@
 
 
 
-                <p id="cameraStatus" class="text-white-50 small mt-2" role="status">
+                <p id="cameraStatus" class="text-muted small mt-2" role="status">
                     Starting camera...
                 </p>
 
-                <!-- Tombol klik foto -->
-                <div class="mt-3">
-                    <button id="captureBtn" class="btn btn-danger rounded-circle btn-lg" disabled>Capture</button>
+                <!-- Tombol shutter (Capture) -->
+                <div class="mt-2">
+                    <button id="captureBtn" class="shutter-btn" aria-label="Capture" title="Capture" disabled>
+                        <i class="bi bi-camera-fill"></i>
+                    </button>
                 </div>
 
                 <!-- Tombol filter -->
-                <div class="filter-controls mt-3">
-                    <button data-filter="none" class="btn btn-secondary ">Normal</button>
-                    <button data-filter="grayscale" class="btn btn-dark ">Hitam Putih</button>
-                    <button data-filter="sepia" class="btn btn-warning ">Sepia</button>
+                <div class="control-group mt-4">
+                    <span class="control-label">Filter</span>
+                    <div class="d-flex flex-wrap justify-content-center gap-2">
+                        <button data-filter="none" class="pb-chip active">Normal</button>
+                        <button data-filter="grayscale" class="pb-chip">Hitam Putih</button>
+                        <button data-filter="sepia" class="pb-chip">Sepia</button>
+                    </div>
                 </div>
 
-                <!-- Tombol filter -->
-                <div class="AI-controls mt-3">
-                    <button id="aiToggleBtn" class="btn btn-outline-primary ">Detect Ur Face!</button>
-                </div>
-
-                <div class="mt-3">
-                    <button class="effect-btn btn btn-outline-dark btn-sm" data-effect="grain">Film Grain</button>
-                    <button class="effect-btn btn btn-outline-dark btn-sm" data-effect="lightLeak">Light Leak</button>
-                    <button class="effect-btn btn btn-outline-dark btn-sm" data-effect="vignette">Vignette</button>
-                    <button class="effect-btn btn btn-outline-dark btn-sm" data-effect="duotone">Duotone</button>
-                </div>
-
-                <!-- Layout Mode -->
-                <div class="mt-3">
-                    <button class="btn btn-outline-secondary btn-sm" onclick="setLayout('grid')" data-layout="grid">Grid 2×2</button>
-                    <button class="btn btn-outline-secondary btn-sm" onclick="setLayout('strip')" data-layout="strip">Vertical Strip</button>
+                <!-- Tombol AI (class btn-outline-primary/btn-primary di-toggle oleh ai.js) -->
+                <div class="AI-controls mt-4">
+                    <button id="aiToggleBtn" class="btn btn-outline-primary pb-btn">Detect Ur Face!</button>
                 </div>
 
             </div>
 
             <!-- right column -->
             <div class="col-md-6 text-center">
-                <h3 class=" mb-4">Preview</h3>    
-                
+                <h3 class="mb-3">Preview</h3>
+
+                <!-- Layout Mode -->
+                <div class="pb-segmented mb-4" role="group" aria-label="Layout">
+                    <button class="layout-btn active" onclick="setLayout('grid')" data-layout="grid">
+                        <i class="bi bi-grid"></i> Grid 2×2
+                    </button>
+                    <button class="layout-btn" onclick="setLayout('strip')" data-layout="strip">
+                        <i class="bi bi-distribute-vertical"></i> Vertical Strip
+                    </button>
+                </div>
+
                 <!-- Preview Box -->
                 <div class="preview-box mx-auto">
                     <!-- FOTO GRID -->
@@ -86,25 +89,36 @@
                     <img id="framePreview" class="frame-preview">
                 </div>
 
-                <!-- Reset -->
-                <div class="d-flex justify-content-center mt-4">
-                    <button id="resetBtn" class="btn btn-secondary mt-2">
-                        Start New Session
-                    </button>
-                </div>
-
-                <!-- Download -->
-                <div class="d-flex justify-content-center mt-4">
-                    <button id="downloadBtn" class="btn btn-success">
-                        Download Photo
-                    </button>
-                </div>
-
                 <!-- Tombol Frame -->
-                <div class="mt-3">
-                    <button class="frame-btn" data-frame="" data-layout="grid">No Frame</button>
-                    <button class="frame-btn" data-frame="../frame/frame1.png" data-layout="grid">Grid Frame</button>
-                    <button class="frame-btn" data-frame="../frame/frame2.png" data-layout="strip">Strip Frame</button>
+                <div class="control-group mt-5">
+                    <span class="control-label">Frame</span>
+                    <div class="d-flex flex-wrap justify-content-center gap-2">
+                        <button class="frame-btn pb-chip active" data-frame="" data-layout="grid">No Frame</button>
+                        <button class="frame-btn pb-chip" data-frame="../frame/frame1.png" data-layout="grid">Grid Frame</button>
+                        <button class="frame-btn pb-chip" data-frame="../frame/frame2.png" data-layout="strip">Strip Frame</button>
+                    </div>
+                </div>
+
+                <!-- Tombol Efek -->
+                <div class="control-group mt-3">
+                    <span class="control-label">Efek</span>
+                    <div class="d-flex flex-wrap justify-content-center gap-2">
+                        <button class="effect-btn pb-chip" data-effect="grain">Film Grain</button>
+                        <button class="effect-btn pb-chip" data-effect="lightLeak">Light Leak</button>
+                        <button class="effect-btn pb-chip" data-effect="vignette">Vignette</button>
+                        <button class="effect-btn pb-chip" data-effect="duotone">Duotone</button>
+                    </div>
+                    <small class="text-muted d-block mt-2">Efek diterapkan saat foto di-download</small>
+                </div>
+
+                <!-- Reset & Download -->
+                <div class="d-flex justify-content-center gap-2 mt-4">
+                    <button id="resetBtn" class="btn btn-outline-secondary pb-btn">
+                        <i class="bi bi-arrow-counterclockwise"></i> Sesi Baru
+                    </button>
+                    <button id="downloadBtn" class="btn btn-success pb-btn">
+                        <i class="bi bi-download"></i> Download Photo
+                    </button>
                 </div>
             </div>
 
