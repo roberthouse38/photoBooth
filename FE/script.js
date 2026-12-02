@@ -24,7 +24,11 @@ const faceCanvas = document.getElementById("faceCanvas");   //overlay kotak AI (
 // let useFrameOnDownload = true;      // lol idk
 // let retakeIndex = null;             // null = mode normal
 
-// State (METODE BARU)   
+// URL Google Apps Script untuk upload ke Google Drive (ganti di sini kalau pindah folder/script)
+// URL lama (folder pertama): https://script.google.com/macros/s/AKfycbxOjsvVJKuc13qqFp8hZlUscyy_sQGj5JoJwnJyoXoW692P1lZhdcEVBRREosFJQZ9Z/exec
+const DRIVE_UPLOAD_URL = "https://script.google.com/macros/s/AKfycbxAC00PwBPlLGAykt7-w4FtJkiJcpbICa30czCResdGZyjEGMyJpyxZS0CZnGcweVYs8w/exec";
+
+// State (METODE BARU)
 const STATE = {
     layout: "grid",
     filter: "none",
@@ -210,8 +214,13 @@ function setLayout(mode) {
     highlightActiveLayout();
 }
 
-function applyFilmGrain(intensity = 30) {
-    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+// ===== EFEK =====
+// Semua efek bekerja pada AREA (x, y, w, h) di sebuah context "c".
+// Saat ini efek hanya dipakai saat download, ke SELURUH kertas (margin strip ikut kena),
+// lihat drawFinal().
+
+function applyFilmGrain(c, x, y, w, h, intensity = 30) {
+    const imageData = c.getImageData(x, y, w, h);
     const data = imageData.data;
 
     for (let i = 0; i < data.length; i += 4) {
@@ -222,24 +231,20 @@ function applyFilmGrain(intensity = 30) {
         data[i + 2] += noise; // B
     }
 
-    ctx.putImageData(imageData, 0, 0);
+    c.putImageData(imageData, x, y);
 }
-function applyLightLeak() {
-    const gradient = ctx.createLinearGradient(
-        0, 0,
-        canvas.width,
-        canvas.height
-    );
+function applyLightLeak(c, x, y, w, h) {
+    const gradient = c.createLinearGradient(x, y, x + w, y + h);
 
     gradient.addColorStop(0, "rgba(255, 0, 120, 0.25)");
     gradient.addColorStop(0.5, "rgba(255, 200, 0, 0.15)");
     gradient.addColorStop(1, "rgba(255, 255, 255, 0)");
 
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    c.fillStyle = gradient;
+    c.fillRect(x, y, w, h);
 }
-function applyDuotone(color1, color2) {
-    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+function applyDuotone(c, x, y, w, h, color1, color2) {
+    const imageData = c.getImageData(x, y, w, h);
     const data = imageData.data;
 
     for (let i = 0; i < data.length; i += 4) {
@@ -250,42 +255,83 @@ function applyDuotone(color1, color2) {
         data[i + 2] = (avg / 255) * color1.b + (1 - avg/255) * color2.b;
     }
 
-    ctx.putImageData(imageData, 0, 0);
+    c.putImageData(imageData, x, y);
 }
-function applyVignette() {
-    const gradient = ctx.createRadialGradient(
-        canvas.width/2,
-        canvas.height/2,
-        canvas.width/4,
-        canvas.width/2,
-        canvas.height/2,
-        canvas.width/1.2
+function applyVignette(c, x, y, w, h) {
+    const gradient = c.createRadialGradient(
+        x + w/2, y + h/2, w/4,
+        x + w/2, y + h/2, w/1.2
     );
 
     gradient.addColorStop(0, "rgba(0,0,0,0)");
     gradient.addColorStop(1, "rgba(0,0,0,0.5)");
 
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0,0,canvas.width,canvas.height);
+    c.fillStyle = gradient;
+    c.fillRect(x, y, w, h);
+}
+
+// Terapkan semua efek yang aktif ke satu area foto (urutan sama seperti versi lama)
+function applyEffects(c, x, y, w, h) {
+    x = Math.round(x); y = Math.round(y);
+    w = Math.round(w); h = Math.round(h);
+
+    if (STATE.effects.duotone)   applyDuotone(c, x, y, w, h, {r:255,g:0,b:120}, {r:0,g:0,b:80});
+    if (STATE.effects.grain)     applyFilmGrain(c, x, y, w, h, 25);
+    if (STATE.effects.lightLeak) applyLightLeak(c, x, y, w, h);
+    if (STATE.effects.vignette)  applyVignette(c, x, y, w, h);
+}
+
+// ===== PREVIEW =====
+// Preview digambar di canvas KECIL (lebar 320px) supaya ringan. Efek TIDAK ditampilkan di preview.
+const PREVIEW_WIDTH = 320;
+
+function makeCanvas(w, h) {
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    return c;
+}
+
+// sumber foto: versi dengan kotak AI atau versi bersih
+function getPhotoSource(p, forDownload) {
+    if (forDownload && !STATE.aiBoxOnDownload) return p.raw;
+    return p.boxed || p.raw;
+}
+
+function renderPreview(index) {
+    const p = photos[index];
+    const src = getPhotoSource(p, false);
+    const w = PREVIEW_WIDTH;
+    const h = Math.round(src.height * w / src.width);
+
+    const c = makeCanvas(w, h);
+    const cx = c.getContext("2d", { willReadFrequently: true });
+    cx.drawImage(src, 0, 0, w, h);
+
+    photoGrid.children[index].src = c.toDataURL("image/jpeg", 0.85);
 }
 
 
 // fungsi simpan foto as a data
 function savePhoto() {
-    //versi BERSIH (tanpa kotak AI) -> dipakai download kalau STATE.aiBoxOnDownload = false
-    const data = canvas.toDataURL("image/png");
+    //versi BERSIH (filter saja, tanpa kotak AI). Disimpan sebagai canvas, bukan dataURL,
+    //supaya tidak perlu encode/decode PNG berulang-ulang (lebih ringan)
+    const raw = makeCanvas(canvas.width, canvas.height);
+    raw.getContext("2d").drawImage(canvas, 0, 0);
 
-    //versi PREVIEW: tempel kotak AI di atas foto (kalau AI mati, faceCanvas kosong)
-    let previewData = data;
+    //versi dengan KOTAK AI (kalau AI mati, faceCanvas kosong -> hasilnya sama dengan raw)
+    let boxed = null;
     if (faceCanvas.width > 0 && faceCanvas.height > 0) {
-        ctx.drawImage(faceCanvas, 0, 0, canvas.width, canvas.height);
-        previewData = canvas.toDataURL("image/png");
+        boxed = makeCanvas(canvas.width, canvas.height);
+        const bx = boxed.getContext("2d");
+        bx.drawImage(canvas, 0, 0);
+        bx.drawImage(faceCanvas, 0, 0, canvas.width, canvas.height);
     }
 
-    //data foto
+    //data foto (efek BELUM diterapkan, efek ditambahkan saat render preview & download)
     const photoData = {
-        src: data,              //bersih, untuk hasil akhir
-        previewSrc: previewData, //dengan kotak AI, untuk preview grid
+        raw,
+        boxed,
         w: canvas.width,
         h: canvas.height,
         time: new Date()
@@ -296,7 +342,7 @@ function savePhoto() {
 
         photos[STATE.retakeIndex] = photoData;
         //update gambar di grid
-        photoGrid.children[STATE.retakeIndex].src = previewData;
+        renderPreview(STATE.retakeIndex);
         //hapus highlight
         photoGrid.children[STATE.retakeIndex].classList.remove("selected");
         //keluar dari mode retake
@@ -314,10 +360,10 @@ function savePhoto() {
     photos.push(photoData);
 
     const img = document.createElement("img");
-    img.src = previewData;
     img.dataset.index = photos.length - 1;
 
     photoGrid.appendChild(img);
+    renderPreview(photos.length - 1);
 
     img.addEventListener("click", () => {
         document.querySelectorAll(".photo-grid img").forEach(i => i.classList.remove("selected"));
@@ -406,24 +452,18 @@ downloadBtn.onclick = () => {
     const photoW = availableW / layout.cols;
     const photoH = availableH / layout.rows;
 
-    let loaded = 0;
-
+    //foto disimpan sebagai canvas, jadi bisa langsung digambar (tidak perlu menunggu onload)
     photos.forEach((p, index) => {
-        const img = new Image();
-        img.src = STATE.aiBoxOnDownload ? p.previewSrc : p.src;
-        img.onload = () => {
-            const col = index % layout.cols;
-            const row = Math.floor(index/layout.cols);
+        const col = index % layout.cols;
+        const row = Math.floor(index/layout.cols);
 
-            const x = margin + col * (photoW + margin);
-            const y = margin + row * (photoH + margin);
+        const x = margin + col * (photoW + margin);
+        const y = margin + row * (photoH + margin);
 
-            ctx.drawImage(img, x, y, photoW, photoH);
-
-            loaded++;
-            if (loaded === photos.length) drawFinal();
-        };
+        ctx.drawImage(getPhotoSource(p, true), x, y, photoW, photoH);
     });
+
+    drawFinal();
 };
 
 /* ====================================================================
@@ -490,8 +530,6 @@ async function downloadFinal() {
 
     // 2. Upload otomatis ke Google Drive di latar belakang (Background) & Tampilkan Popup Sukses
     try {
-        const driveScriptUrl = "https://script.google.com/macros/s/AKfycbxOjsvVJKuc13qqFp8hZlUscyy_sQGj5JoJwnJyoXoW692P1lZhdcEVBRREosFJQZ9Z/exec";
-        
         // OPTIMASI 1: Gunakan JPEG (kualitas 0.8) bukan PNG. 
         // Ukuran berkas berkurang drastis dari ~600KB menjadi ~100KB (hemat 80%+), membuat upload 6x lebih cepat!
         const base64 = canvas.toDataURL("image/jpeg", 0.8).split(",")[1];
@@ -499,13 +537,16 @@ async function downloadFinal() {
         console.log("Mengunggah foto ke Google Drive di latar belakang...");
         
         // OPTIMASI 2: Hilangkan await agar fetch berjalan asinkronus di background tanpa membekukan browser
-        fetch(driveScriptUrl, {
+        // Body berupa string -> dikirim sebagai text/plain, jadi browser bisa membaca
+        // balasan Apps Script ({ok: true/false}) tanpa perlu mode "no-cors".
+        fetch(DRIVE_UPLOAD_URL, {
             method: "POST",
-            body: JSON.stringify({ filename: `photobooth_${Date.now()}.jpg`, mimeType: "image/jpeg", base64 }),
-            mode: "no-cors"
+            body: JSON.stringify({ filename: `photobooth_${Date.now()}.jpg`, mimeType: "image/jpeg", base64 })
         })
-        .then(() => {
-            console.log("Upload Google Drive Selesai!");
+        .then(res => res.json())
+        .then(result => {
+            if (!result.ok) throw new Error(result.error || "Upload ditolak server");
+            console.log("Upload Google Drive Selesai!", result.name);
             alert("Yay! Foto kenang-kenangan Anda berhasil di-upload ke Google Drive! 💖");
         })
         .catch(err => {
@@ -520,25 +561,8 @@ async function downloadFinal() {
 
 
 function drawFinal() {
-
-    if (STATE.effects.duotone) {
-        applyDuotone(
-            {r:255,g:0,b:120},
-            {r:0,g:0,b:80}
-        );
-    }
-
-    if (STATE.effects.grain) {
-        applyFilmGrain(25);
-    }
-
-    if (STATE.effects.lightLeak) {
-        applyLightLeak();
-    }
-
-    if (STATE.effects.vignette) {
-        applyVignette();
-    }
+    //efek ke SELURUH kertas (foto + margin strip), sebelum frame & teks footer
+    applyEffects(ctx, 0, 0, canvas.width, canvas.height);
 
     if (STATE.frame){
         const frameImg = new Image();

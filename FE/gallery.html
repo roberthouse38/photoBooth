@@ -26,45 +26,54 @@
     <main class="container-fluid mt-5 pt-4">
         <div class="row">
             <!-- LEFT -->
-            <div class="col-md-4">
+            <div class="col-md-4 mb-4">
                 <h3 class="mb-4">Events</h3>
-                <div id="eventList">
 
-                    <div class="card mb-3 event-card">
-                        <div class="card-body">
-                            <h5 class="card-title">Graduation 2026</h5>
-                            <p class="card-text">124 Photos</p>
-                        </div>
-                    </div>
+                <!-- Kartu event = tombol. data-event harus sama dengan key di EVENTS (script bawah) -->
+                <div id="eventList" class="d-grid gap-3">
+                    <button class="event-card active" data-event="expo">
+                        <span class="event-icon"><i class="bi bi-camera-fill"></i></span>
+                        <span class="event-info">
+                            <span class="event-name">Expo '26</span>
+                            <small class="text-muted">Expo Teknik Komputer · 22 Mei 2026</small>
+                        </span>
+                        <span class="badge rounded-pill bg-primary" id="count-expo">…</span>
+                    </button>
 
-                    <div class="card mb-3 event-card">    
-                        <div class="card-body">
-                            <h5 class="card-title">Graduation 2026</h5>
-                            <p class="card-text">124 Photos</p>
-                        </div>
-                    </div>
-
+                    <button class="event-card" data-event="graduation">
+                        <span class="event-icon"><i class="bi bi-mortarboard-fill"></i></span>
+                        <span class="event-info">
+                            <span class="event-name">Graduation '26</span>
+                            <small class="text-muted">Contoh hasil foto</small>
+                        </span>
+                        <span class="badge rounded-pill bg-secondary">Sample</span>
+                    </button>
                 </div>
             </div>
 
             <!-- RIGHT -->
             <div class="col-md-8">
                 <h3 class="mb-4">Gallery</h3>
-                <div id="eventList">   
 
-                    <div class="card-body">
-                        <h2>EXPO TEKNIK KOMPUTER 2026</h2>
-                        <p>Event Photos Gallery</p>
-                        <div class="row g-3" id="photoGallery">
-                            <div class="col-md-4">
-                                <img 
-                                    src="xxx" 
-                                    class="img-fluid rounded"
-                                >
-                            </div>
+                <div id="galleryPanel" class="gallery-panel">
+                    <h2 id="eventTitle" class="fw-bold mb-1"></h2>
+                    <p id="eventSubtitle" class="text-muted mb-4"></p>
+
+                    <!-- Kolase foto (diisi oleh JS) -->
+                    <div id="photoGallery" class="collage"></div>
+
+                    <!-- Gimik: foto lengkap lewat kontak -->
+                    <div class="contact-cta mt-4">
+                        <div>
+                            <h5 class="mb-1"><i class="bi bi-images"></i> Mau foto lengkapnya?</h5>
+                            <small class="text-muted">Yang tampil di sini hanya cuplikan. Hubungi kami untuk mendapatkan semua foto event.</small>
                         </div>
+                        <!-- ===== EDIT NOMOR WHATSAPP DI SINI =====
+                             Format: https://wa.me/62xxxxxxxxxx (tanpa 0 di depan, tanpa spasi/tanda +) -->
+                        <a href="https://wa.me/62XXXXXXXXXX" target="_blank" rel="noopener" class="btn btn-success pb-btn">
+                            <i class="bi bi-whatsapp"></i> Hubungi via WhatsApp
+                        </a>
                     </div>
-
                 </div>
             </div>
         </div>
@@ -98,11 +107,8 @@
                 <div class="modal-body text-center bg-light p-4">
                     <img id="modalImage" src="" class="img-fluid rounded shadow" style="max-height: 70vh; object-fit: contain;">
                 </div>
-                <div class="modal-footer justify-content-between">
+                <div class="modal-footer justify-content-center">
                     <span id="modalMeta" class="text-muted small"></span>
-                    <a id="modalDownload" href="" download="photobooth.png" class="btn btn-primary btn-sm px-3">
-                        <i class="bi bi-download"></i> Download Foto
-                    </a>
                 </div>
             </div>
         </div>
@@ -112,60 +118,125 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
   <!-- fungsi dari chris getdata -->
     <script>
-        const photoGallery = document.getElementById("photoGallery");
+        const API_URL = "http://localhost:3000";
+        const MAX_PREVIEW = 6;   // jumlah foto yang ditampilkan di kolase (sisanya "hubungi kami")
 
-        async function loadPhotos() {
-            try {
-                const response = await fetch("http://localhost:3000/photos");
-                if (!response.ok) throw new Error();
-                const photos = await response.json();
-
-                if (photos.length === 0) {
-                    photoGallery.innerHTML = '<div class="col-12 text-center text-muted"><p class="fs-5 mt-4">Belum ada foto yang tersimpan.</p></div>';
-                    return;
-                }
-
-                // Render semua foto 
-                photoGallery.innerHTML = photos.map(photo => `
-                    <div class="col-md-4 col-sm-6 mb-3">
-                        <div class="card h-100 shadow-sm border-0">
-                            <img 
-                                src="http://localhost:3000/uploads/${photo.filename}" 
-                                class="card-img-top img-fluid rounded" 
-                                style="object-fit: cover; aspect-ratio: 4/3; cursor: pointer;"
-                                onclick="showModal('${photo.filename}', '${photo.filter || 'None'}', '${photo.layout || 'Grid'}', '${photo.created_at}')"
-                                onerror="this.src='https://placehold.co/400x300?text=Gambar+Tidak+Ditemukan'"
-                            >
-                            <div class="card-body p-2 text-center">
-                                <small class="text-muted d-block">Filter: <span class="badge bg-secondary">${photo.filter || 'None'}</span></small>
-                                <small class="text-muted d-block">Layout: <span class="badge bg-dark">${photo.layout || 'Grid'}</span></small>
-                                <small class="text-muted" style="font-size: 11px;">
-                                    ${new Date(photo.created_at).toLocaleString('id-ID')}
-                                </small>
-                            </div>
-                        </div>
-                    </div>
-                `).join('');
-
-            } catch (error) {
-                photoGallery.innerHTML = '<div class="col-12 text-center text-danger"><p class="fs-5 mt-4">Gagal memuat gallery. Pastikan backend server Anda sudah berjalan!</p></div>';
+        // Daftar event. Key harus sama dengan data-event di tombol kartu event.
+        //   source "api"    -> foto asli dari database backend
+        //   source "static" -> foto contoh dari folder image/
+        const EVENTS = {
+            expo: {
+                title: "Expo Teknik Komputer 2026",
+                subtitle: "Jumat, 22 Mei 2026 · Booth SMIKOLE",
+                source: "api"
+            },
+            graduation: {
+                title: "Graduation 2026",
+                subtitle: "Contoh hasil foto PhotoBooth",
+                source: "static",
+                photos: ["../image/cover.jpg", "../image/about2.jpg", "../image/what.jpg"]
             }
+        };
+
+        const photoGallery = document.getElementById("photoGallery");
+        const galleryPanel = document.getElementById("galleryPanel");
+        let apiPhotos = null;      // cache foto dari backend (diambil sekali saja)
+        let currentItems = [];     // foto yang sedang tampil (dipakai modal)
+
+        // Ambil foto dari backend, lalu ubah ke format seragam {url, meta}
+        async function fetchApiPhotos() {
+            if (apiPhotos) return apiPhotos;
+
+            const response = await fetch(`${API_URL}/photos`);
+            if (!response.ok) throw new Error("HTTP " + response.status);
+            const rows = await response.json();
+
+            apiPhotos = rows.map(photo => ({
+                url: `${API_URL}/uploads/${photo.filename}`,
+                meta: `Filter: <strong>${photo.filter || "None"}</strong> | ` +
+                      `Layout: <strong>${photo.layout || "Grid"}</strong> | ` +
+                      `Tanggal: <strong>${new Date(photo.created_at).toLocaleString("id-ID")}</strong>`
+            }));
+
+            document.getElementById("count-expo").textContent = apiPhotos.length + " foto";
+            return apiPhotos;
         }
 
-        // Fungsi klik untuk menampilkan Modal Detail Foto
-        function showModal(filename, filter, layout, createdAt) {
-            const imageUrl = `http://localhost:3000/uploads/${filename}`;
-            document.getElementById("modalImage").src = imageUrl;
-            document.getElementById("modalDownload").href = imageUrl;
-            document.getElementById("modalMeta").innerHTML = `
-                Filter: <strong>${filter}</strong> | 
-                Layout: <strong>${layout}</strong> | 
-                Tanggal: <strong>${new Date(createdAt).toLocaleString('id-ID')}</strong>
-            `;
-            new bootstrap.Modal(document.getElementById('photoModal')).show();
+        async function getEventItems(event) {
+            if (event.source === "api") return fetchApiPhotos();
+            return event.photos.map(url => ({ url, meta: "Contoh foto" }));
         }
 
-        document.addEventListener("DOMContentLoaded", loadPhotos);
+        function showMessage(text, className) {
+            photoGallery.innerHTML = `<p class="collage-message ${className}">${text}</p>`;
+        }
+
+        // Render kolase: maksimal MAX_PREVIEW foto, tile terakhir menunjukkan "+N foto"
+        function renderCollage(items) {
+            currentItems = items;
+
+            if (items.length === 0) {
+                showMessage("Belum ada foto yang tersimpan.", "text-muted");
+                return;
+            }
+
+            const shown = items.slice(0, MAX_PREVIEW);
+            const hidden = items.length - shown.length;
+
+            photoGallery.innerHTML = shown.map((item, i) => {
+                const isLast = i === shown.length - 1;
+                const more = (isLast && hidden > 0)
+                    ? `<span class="collage-more">+${hidden} foto</span>` : "";
+                return `
+                    <div class="collage-item" data-index="${i}">
+                        <img src="${item.url}" alt="Foto ${i + 1}" loading="lazy"
+                             onerror="this.src='https://placehold.co/400x300?text=Gambar+Tidak+Ditemukan'">
+                        ${more}
+                    </div>`;
+            }).join("");
+        }
+
+        async function selectEvent(key) {
+            const event = EVENTS[key];
+
+            // highlight kartu yang dipilih
+            document.querySelectorAll(".event-card").forEach(card => {
+                card.classList.toggle("active", card.dataset.event === key);
+            });
+
+            // animasi fade: keluar -> ganti isi -> masuk
+            galleryPanel.classList.remove("show");
+            document.getElementById("eventTitle").textContent = event.title;
+            document.getElementById("eventSubtitle").textContent = event.subtitle;
+            showMessage("Memuat foto...", "text-muted");
+
+            try {
+                renderCollage(await getEventItems(event));
+            } catch (error) {
+                console.error(error);
+                if (event.source === "api") document.getElementById("count-expo").textContent = "offline";
+                showMessage("Gagal memuat gallery. Pastikan backend server sudah berjalan!", "text-danger");
+            }
+
+            requestAnimationFrame(() => galleryPanel.classList.add("show"));
+        }
+
+        // Klik foto di kolase -> modal zoom
+        photoGallery.addEventListener("click", e => {
+            const tile = e.target.closest(".collage-item");
+            if (!tile) return;
+            const item = currentItems[tile.dataset.index];
+
+            document.getElementById("modalImage").src = item.url;
+            document.getElementById("modalMeta").innerHTML = item.meta;
+            bootstrap.Modal.getOrCreateInstance(document.getElementById("photoModal")).show();
+        });
+
+        document.querySelectorAll(".event-card").forEach(card => {
+            card.addEventListener("click", () => selectEvent(card.dataset.event));
+        });
+
+        document.addEventListener("DOMContentLoaded", () => selectEvent("expo"));
     </script>
 </html>
 

@@ -264,4 +264,131 @@ img {
     }
 
 
+/* Halaman Gallery */
+/* Kartu event yang bisa diklik */
+.event-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    text-align: left;
+    background: #fff;
+    border: 1.5px solid #dee2e6;
+    border-radius: 16px;
+    padding: 14px 16px;
+    transition: all 0.2s ease;
+}
+.event-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px rgba(0,0,0,0.08);
+    border-color: #adb5bd;
+}
+.event-card.active {
+    border-color: #0d6efd;
+    background: #f3f8ff;
+    box-shadow: 0 8px 18px rgba(13,110,253,0.15);
+}
+.event-icon {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    background: #e9ecef;
+    color: #495057;
+    font-size: 1.25rem;
+    transition: all 0.2s ease;
+}
+.event-card.active .event-icon {
+    background: #0d6efd;
+    color: #fff;
+}
+.event-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+.event-name {
+    font-weight: 600;
+    font-size: 1.05rem;
+}
+
+/* Panel kanan: animasi fade saat ganti event */
+.gallery-panel {
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.gallery-panel.show {
+    opacity: 1;
+    transform: none;
+}
+
+/* Kolase: foto pertama besar (2x2), sisanya kecil */
+.collage {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-auto-rows: 150px;
+    grid-auto-flow: dense;
+    gap: 10px;
+}
+.collage-item {
+    position: relative;
+    overflow: hidden;
+    border-radius: 14px;
+    cursor: pointer;
+}
+.collage-item:first-child {
+    grid-column: span 2;
+    grid-row: span 2;
+}
+.collage-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 0;
+    transition: transform 0.3s ease;
+}
+.collage-item:hover img {
+    transform: scale(1.06);
+}
+/* Tile terakhir: "+N foto" */
+.collage-more {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: rgba(0,0,0,0.55);
+    color: #fff;
+    font-size: 1.4rem;
+    font-weight: 700;
+}
+.collage-message {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 40px 0;
+    font-size: 1.1rem;
+}
+@media (max-width: 576px) {
+    .collage {
+        grid-template-columns: repeat(2, 1fr);
+        grid-auto-rows: 120px;
+    }
+}
+
+/* Kotak ajakan "hubungi kami" */
+.contact-cta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 20px;
+    border-radius: 16px;
+    background: #f8f9fa;
+    border: 1.5px dashed #ced4da;
+}
+
+
 
