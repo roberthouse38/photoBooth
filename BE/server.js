@@ -63,17 +63,16 @@ app.get("/photos", (req, res) => {
 
 //Route Handling "(req,res) => {}"
 app.post("/upload", uploads.single("photo"), (req, res) => {
-     
+    //request tanpa file foto -> tolak, jangan sampai server crash
+    if (!req.file) {
+        return res.status(400).json({ error: "A photo file is required" });
+    }
+
     const body = { ...req.body };
 
     console.log(body);
 
     console.log(req.file);
-
-    //request tanpa file foto -> tolak, jangan sampai server crash
-    if (!req.file) {
-        return res.status(400).json({error: "No photo uploaded"});
-    }
 
     const filename = req.file.filename;
     const filter = body.filter;

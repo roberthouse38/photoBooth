@@ -14,6 +14,7 @@ const photoGrid = document.getElementById("photoGrid");     //preview grid
 const downloadBtn = document.getElementById("downloadBtn"); //tombol download canvas
 const photos = [];                                          //array hasil foto (album mentah)
 const frame = document.getElementById("frame");             //frame custom
+const cameraStatus = document.getElementById("cameraStatus");
 
 // //State or variabel kontrol  (METODE LAMA)        
 // let currentFilter = "none";         // filter aktif diawal? (tidak) 
@@ -67,19 +68,30 @@ const FILTERS = {
 };
 
 // Akses Kamera (real-time)
-navigator.mediaDevices.getUserMedia( {video: true} )    //izin kamera ke browser  
+if (!navigator.mediaDevices?.getUserMedia) {
+    cameraStatus.textContent = "This browser does not support camera access.";
+} else {
+    navigator.mediaDevices.getUserMedia( {video: true} )    //izin kamera ke browser  
     .then(stream => {
         video.srcObject = stream;
+        cameraStatus.textContent = "Camera ready.";
+        captureBtn.disabled = false;
     })
     .catch(err => {
-        alert("Camera access denied!");                 //alert message  
+        cameraStatus.textContent = "Camera access denied. Check your browser permissions.";
         console.error(err);
     });
+}
 
 // Tombol Ambil Foto (hasilnya berubah sesuai filter)
 captureBtn.addEventListener("click", () => {
 
     // kalau sudah 4 dan bukan retake -> stop
+    if (!video.videoWidth || !video.videoHeight) {
+        cameraStatus.textContent = "Wait for the camera preview to load.";
+        return;
+    }
+
     if (photos.length >= STATE.maxPhotos && STATE.retakeIndex === null){
         return;
     }
@@ -100,7 +112,7 @@ captureBtn.addEventListener("click", () => {
     updatePreviewLayout();
 
     //disabling mode retake
-    if (photos.length >= 4 && STATE.retakeIndex === null){
+    if (photos.length >= STATE.maxPhotos && STATE.retakeIndex === null){
         captureBtn.disabled = true;
         captureBtn.classList.add("opacity-50");
     }
@@ -291,7 +303,7 @@ function savePhoto() {
         //keluar dari mode retake
         STATE.retakeIndex = null;
 
-        if (photos.length >= 4){
+        if (photos.length >= STATE.maxPhotos){
             captureBtn.disabled = true;
             captureBtn.classList.add("opacity-50")
         }
@@ -347,6 +359,18 @@ resetBtn.addEventListener("click", () => {
     photoGrid.innerHTML = "";
     photos.length = 0;
     STATE.retakeIndex = null;
+    STATE.filter = "none";
+    STATE.frame = null;
+    Object.keys(STATE.effects).forEach(effectName => {
+        STATE.effects[effectName] = false;
+    });
+
+    video.className = "rounded shadow w-100";
+    framePreview.src = "";
+    document.querySelectorAll(".effect-btn").forEach(btn => {
+        btn.classList.remove("btn-dark");
+        btn.classList.add("btn-outline-dark");
+    });
 
     captureBtn.disabled = false;
     captureBtn.classList.remove("opacity-50");
