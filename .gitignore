@@ -1,0 +1,12 @@
+# Dependencies (dipasang ulang lewat `npm install`)
+node_modules/
+
+# Data runtime backend: foto & database pengunjung
+BE/uploads/
+BE/database.db
+*.db
+
+# Log & file sistem
+npm-debug.log*
+.DS_Store
+Thumbs.db

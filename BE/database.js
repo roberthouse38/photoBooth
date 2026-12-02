@@ -1,7 +1,9 @@
 const sqlite3 = require("sqlite3").verbose();
+const path = require("path");
 
+//path absolut: selalu BE/database.db, dari folder mana pun server dijalankan
 const db = new sqlite3.Database(
-    "./database.db",
+    path.join(__dirname, "database.db"),
     (err) => {
         if(err){
             console.log("hai, ada pesan kecil: " + err.message);

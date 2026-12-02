@@ -2,10 +2,15 @@
 const express = require("express");
 const cors = require("cors");
 const multer = require("multer");
+const fs = require("fs");
+const path = require("path");
 
 //konek ke database.js
 const db = require("./database");
 
+//path absolut folder uploads (selalu BE/uploads), dibuat otomatis kalau belum ada
+const UPLOAD_DIR = path.join(__dirname, "uploads");
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 const app = express();
 
@@ -13,13 +18,13 @@ const app = express();
 app.use(cors());
 //Middleware 2 "json req into object JS server"
 app.use(express.json());
-app.use("/uploads", express.static("uploads")); 
+app.use("/uploads", express.static(UPLOAD_DIR));
 
-//Middleware 3 (Multer) "data related 4 reading, saving, renaming, req.file creating" 
+//Middleware 3 (Multer) "data related 4 reading, saving, renaming, req.file creating"
 const storage = multer.diskStorage({
-    
-    destination: (req, file, cb) => { 
-        cb(null, "uploads/");
+
+    destination: (req, file, cb) => {
+        cb(null, UPLOAD_DIR);
     },
     
     filename: (req, file, cb) => {
@@ -65,6 +70,11 @@ app.post("/upload", uploads.single("photo"), (req, res) => {
 
     console.log(req.file);
 
+    //request tanpa file foto -> tolak, jangan sampai server crash
+    if (!req.file) {
+        return res.status(400).json({error: "No photo uploaded"});
+    }
+
     const filename = req.file.filename;
     const filter = body.filter;
     const layout = body.layout;
@@ -78,29 +88,15 @@ app.post("/upload", uploads.single("photo"), (req, res) => {
             if (err) {
                 console.error(err.message);
                 return res.status(500).json({error: "Database Error"});
-            }        
+            }
+
+            //response dikirim SETELAH database selesai, jadi this.lastID terisi
+            res.json({
+                message: "Upload Success",
+                id: this.lastID,
+                filename
+            });
         });
-
-        res.json({
-            message: "Upload Success",
-            id: this.lastID,
-            filename
-        });
-});
-
-app.post("/photos", (req, res) => {
-    const newPhoto = req.body;  //dirubah ke object JS biasaa
-    photos.push(newPhoto);      //ngepush data hasil POST dari FE (addPhoto())
-
-    console.log("Foto Baru: ");
-    console.log(newPhoto);
-
-    res.json({
-        message: "foto ditambahkan",
-        data: newPhoto
-    });
-
-
 });
 
 
