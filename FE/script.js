@@ -28,6 +28,15 @@ const faceCanvas = document.getElementById("faceCanvas");   //overlay kotak AI (
 // URL lama (folder pertama): https://script.google.com/macros/s/AKfycbxOjsvVJKuc13qqFp8hZlUscyy_sQGj5JoJwnJyoXoW692P1lZhdcEVBRREosFJQZ9Z/exec
 const DRIVE_UPLOAD_URL = "https://script.google.com/macros/s/AKfycbxAC00PwBPlLGAykt7-w4FtJkiJcpbICa30czCResdGZyjEGMyJpyxZS0CZnGcweVYs8w/exec";
 
+// ===== KUALITAS HASIL =====
+// Kertas hasil digambar OUTPUT_SCALE kali lebih besar dari ukuran di LAYOUTS
+// (strip 360x1120 -> 1080x3360, grid 700x600 -> 2100x1800). Tampilan sama, hanya lebih tajam.
+const OUTPUT_SCALE = 3;
+// Foto mentah disimpan maksimal selebar ini (cukup untuk kertas 3x, hemat memori untuk kamera 4K)
+const MAX_PHOTO_WIDTH = 1920;
+// Kualitas JPEG hasil akhir (0-1). 0.92 = hampir tidak bisa dibedakan dari aslinya
+const JPEG_QUALITY = 0.92;
+
 // State (METODE BARU)
 const STATE = {
     layout: "grid",
@@ -77,11 +86,21 @@ const FILTERS = {
 if (!navigator.mediaDevices?.getUserMedia) {
     cameraStatus.textContent = "This browser does not support camera access.";
 } else {
-    navigator.mediaDevices.getUserMedia( {video: true} )    //izin kamera ke browser  
+    //minta resolusi setinggi mungkin (4K); "ideal" = kalau tidak bisa, browser memberi yang terbaik
+    //yang didukung kamera (webcam laptop biasanya 720p, webcam USB 1080p)
+    navigator.mediaDevices.getUserMedia({
+        video: {
+            width: { ideal: 3840 },
+            height: { ideal: 2160 }
+        }
+    })
     .then(stream => {
         video.srcObject = stream;
-        cameraStatus.textContent = "Camera ready.";
         captureBtn.disabled = false;
+
+        //tampilkan resolusi yang benar-benar didapat dari kamera
+        const { width, height } = stream.getVideoTracks()[0].getSettings();
+        cameraStatus.textContent = `Camera ready (${width}×${height}).`;
     })
     .catch(err => {
         cameraStatus.textContent = "Camera access denied. Check your browser permissions.";
@@ -124,6 +143,31 @@ captureBtn.addEventListener("click", () => {
     }
 });
 
+// Posisi kotak foto di kertas (dalam ukuran LAYOUTS, belum dikali OUTPUT_SCALE).
+// Dipakai BERSAMA oleh preview dan download, jadi susunan keduanya selalu sama.
+function getCellLayout(layout) {
+    const margin = 20;
+    const footerH = 60;
+    const W = layout.canvasWidth;
+    const H = layout.canvasHeight;
+
+    const photoW = (W - (layout.cols + 1) * margin) / layout.cols;
+    const photoH = (H - (layout.rows + 1) * margin - footerH) / layout.rows;
+
+    const cells = [];
+    for (let i = 0; i < layout.cols * layout.rows; i++) {
+        const col = i % layout.cols;
+        const row = Math.floor(i / layout.cols);
+        cells.push({
+            x: margin + col * (photoW + margin),
+            y: margin + row * (photoH + margin),
+            w: photoW,
+            h: photoH
+        });
+    }
+    return { W, H, cells };
+}
+
 //Preview
 function updatePreviewLayout() {
     const layout = LAYOUTS[STATE.layout];
@@ -136,6 +180,17 @@ function updatePreviewLayout() {
     // set aspect ratio preview sesuai canvas
     previewBox.style.aspectRatio =
         layout.canvasWidth + " / " + layout.canvasHeight;
+
+    // posisikan tiap foto preview persis seperti di hasil download (dalam persen)
+    const { W, H, cells } = getCellLayout(layout);
+    Array.from(grid.children).forEach((img, i) => {
+        const cell = cells[i];
+        if (!cell) return;
+        img.style.left   = (cell.x / W * 100) + "%";
+        img.style.top    = (cell.y / H * 100) + "%";
+        img.style.width  = (cell.w / W * 100) + "%";
+        img.style.height = (cell.h / H * 100) + "%";
+    });
 }
 
 // objek
@@ -219,16 +274,29 @@ function setLayout(mode) {
 // Saat ini efek hanya dipakai saat download, ke SELURUH kertas (margin strip ikut kena),
 // lihat drawFinal().
 
-function applyFilmGrain(c, x, y, w, h, intensity = 30) {
+// block = ukuran butiran dalam piksel. Kertas 3x lebih besar -> block 3,
+// supaya butiran grain tetap terlihat kasar seperti versi lama (tidak jadi terlalu halus)
+function applyFilmGrain(c, x, y, w, h, intensity = 30, block = 1) {
     const imageData = c.getImageData(x, y, w, h);
     const data = imageData.data;
+    const blocksPerRow = Math.ceil(w / block);
+    const noiseRow = new Float32Array(blocksPerRow);
 
-    for (let i = 0; i < data.length; i += 4) {
-        const noise = (Math.random() - 0.5) * intensity;
+    for (let py = 0; py < h; py++) {
+        //acak noise baru setiap 'block' baris
+        if (py % block === 0) {
+            for (let b = 0; b < blocksPerRow; b++) {
+                noiseRow[b] = (Math.random() - 0.5) * intensity;
+            }
+        }
+        for (let px = 0; px < w; px++) {
+            const noise = noiseRow[(px / block) | 0];
+            const i = (py * w + px) * 4;
 
-        data[i] += noise;     // R
-        data[i + 1] += noise; // G
-        data[i + 2] += noise; // B
+            data[i] += noise;     // R
+            data[i + 1] += noise; // G
+            data[i + 2] += noise; // B
+        }
     }
 
     c.putImageData(imageData, x, y);
@@ -276,7 +344,7 @@ function applyEffects(c, x, y, w, h) {
     w = Math.round(w); h = Math.round(h);
 
     if (STATE.effects.duotone)   applyDuotone(c, x, y, w, h, {r:255,g:0,b:120}, {r:0,g:0,b:80});
-    if (STATE.effects.grain)     applyFilmGrain(c, x, y, w, h, 25);
+    if (STATE.effects.grain)     applyFilmGrain(c, x, y, w, h, 25, OUTPUT_SCALE);
     if (STATE.effects.lightLeak) applyLightLeak(c, x, y, w, h);
     if (STATE.effects.vignette)  applyVignette(c, x, y, w, h);
 }
@@ -305,35 +373,54 @@ function renderPreview(index) {
     const h = Math.round(src.height * w / src.width);
 
     const c = makeCanvas(w, h);
-    const cx = c.getContext("2d", { willReadFrequently: true });
+    const cx = c.getContext("2d");
     cx.drawImage(src, 0, 0, w, h);
 
     photoGrid.children[index].src = c.toDataURL("image/jpeg", 0.85);
 }
 
+// Gambar foto ke kotak (x, y, w, h) dengan "crop tengah" (seperti CSS object-fit: cover):
+// proporsi foto tetap asli (tidak gepeng), pinggiran yang berlebih dipotong rata kiri-kanan / atas-bawah
+function drawImageCover(c, img, x, y, w, h) {
+    const scale = Math.max(w / img.width, h / img.height);
+    const cropW = w / scale;
+    const cropH = h / scale;
+    const cropX = (img.width - cropW) / 2;
+    const cropY = (img.height - cropH) / 2;
+
+    c.drawImage(img, cropX, cropY, cropW, cropH, x, y, w, h);
+}
+
 
 // fungsi simpan foto as a data
 function savePhoto() {
+    //foto dari kamera 4K diperkecil ke maksimal MAX_PHOTO_WIDTH supaya hemat memori
+    const ratio = Math.min(1, MAX_PHOTO_WIDTH / canvas.width);
+    const w = Math.round(canvas.width * ratio);
+    const h = Math.round(canvas.height * ratio);
+
     //versi BERSIH (filter saja, tanpa kotak AI). Disimpan sebagai canvas, bukan dataURL,
     //supaya tidak perlu encode/decode PNG berulang-ulang (lebih ringan)
-    const raw = makeCanvas(canvas.width, canvas.height);
-    raw.getContext("2d").drawImage(canvas, 0, 0);
+    const raw = makeCanvas(w, h);
+    raw.getContext("2d").drawImage(canvas, 0, 0, w, h);
 
-    //versi dengan KOTAK AI (kalau AI mati, faceCanvas kosong -> hasilnya sama dengan raw)
+    //versi dengan KOTAK AI, hanya dibuat kalau AI sedang aktif (ai.js memberi class btn-primary
+    //ke tombol AI saat aktif). Kalau AI mati, tidak perlu salinan kedua -> hemat memori
     let boxed = null;
-    if (faceCanvas.width > 0 && faceCanvas.height > 0) {
-        boxed = makeCanvas(canvas.width, canvas.height);
+    const aiActive = document.getElementById("aiToggleBtn")?.classList.contains("btn-primary");
+    if (aiActive && faceCanvas.width > 0 && faceCanvas.height > 0) {
+        boxed = makeCanvas(w, h);
         const bx = boxed.getContext("2d");
-        bx.drawImage(canvas, 0, 0);
-        bx.drawImage(faceCanvas, 0, 0, canvas.width, canvas.height);
+        bx.drawImage(canvas, 0, 0, w, h);
+        bx.drawImage(faceCanvas, 0, 0, w, h);
     }
 
-    //data foto (efek BELUM diterapkan, efek ditambahkan saat render preview & download)
+    //data foto (efek BELUM diterapkan, efek ditambahkan saat download)
     const photoData = {
         raw,
         boxed,
-        w: canvas.width,
-        h: canvas.height,
+        w,
+        h,
         time: new Date()
     };
 
@@ -430,6 +517,8 @@ resetBtn.addEventListener("click", () => {
 
 //kunci tombol frame sesuai layout awal sejak halaman dibuka
 updateLayoutButtons();
+//atur bentuk preview box sejak awal (tanpa padding, tingginya dari aspect-ratio ini)
+updatePreviewLayout();
 
 
 // Logic Download Foto dari canvas
@@ -437,30 +526,25 @@ downloadBtn.onclick = () => {
     if (photos.length === 0) return;
 
     const layout = LAYOUTS[STATE.layout];
+    const S = OUTPUT_SCALE;   //semua ukuran (margin, footer, font) dikali S
 
-    canvas.width = layout.canvasWidth;
-    canvas.height = layout.canvasHeight;
+    canvas.width = layout.canvasWidth * S;
+    canvas.height = layout.canvasHeight * S;
 
     ctx.fillStyle = "#fff";
     // ctx.fillStyle = "rgba(255, 0, 150, 0.2)";
     ctx.fillRect(0,0, canvas.width, canvas.height);
 
-    const margin = 20;
-    const availableW = canvas.width - (layout.cols + 1) * margin;
-    const availableH = canvas.height - (layout.rows + 1) * margin - 60;
-
-    const photoW = availableW / layout.cols;
-    const photoH = availableH / layout.rows;
+    //posisi kotak foto sama dengan preview (getCellLayout), lalu dikali S
+    const { cells } = getCellLayout(layout);
 
     //foto disimpan sebagai canvas, jadi bisa langsung digambar (tidak perlu menunggu onload)
     photos.forEach((p, index) => {
-        const col = index % layout.cols;
-        const row = Math.floor(index/layout.cols);
+        const cell = cells[index];
+        if (!cell) return;
 
-        const x = margin + col * (photoW + margin);
-        const y = margin + row * (photoH + margin);
-
-        ctx.drawImage(getPhotoSource(p, true), x, y, photoW, photoH);
+        //crop tengah: foto 16:9 dari webcam HD tidak jadi gepeng di kotak 4:3
+        drawImageCover(ctx, getPhotoSource(p, true), cell.x * S, cell.y * S, cell.w * S, cell.h * S);
     });
 
     drawFinal();
@@ -520,19 +604,21 @@ function downloadFinal() {
 // KODE BARU (Mengirim ke SQLite lokal + Google Drive, Tanpa download otomatis ke lokal)
 async function downloadFinal() {
     // 1. Upload ke database lokal SQLite & folder uploads
+    //JPEG kualitas tinggi (bukan PNG): PNG kertas 3x bisa 5-10 MB, JPEG 0.92 sekitar 1-2 MB
     canvas.toBlob(blob => {
         const formData = new FormData();
-        formData.append("photo", blob, "photo.png");
+        formData.append("photo", blob, "photo.jpg");
         formData.append("filter", STATE.filter);
         formData.append("layout", STATE.layout);
         fetch("http://localhost:3000/upload", { method: "POST", body: formData }).catch(console.error);
-    }, "image/png");
+    }, "image/jpeg", JPEG_QUALITY);
 
     // 2. Upload otomatis ke Google Drive di latar belakang (Background) & Tampilkan Popup Sukses
     try {
         // OPTIMASI 1: Gunakan JPEG (kualitas 0.8) bukan PNG. 
         // Ukuran berkas berkurang drastis dari ~600KB menjadi ~100KB (hemat 80%+), membuat upload 6x lebih cepat!
-        const base64 = canvas.toDataURL("image/jpeg", 0.8).split(",")[1];
+        // (update: kualitas dinaikkan ke JPEG_QUALITY = 0.92 karena kertas sekarang 3x lebih besar)
+        const base64 = canvas.toDataURL("image/jpeg", JPEG_QUALITY).split(",")[1];
         
         console.log("Mengunggah foto ke Google Drive di latar belakang...");
         
@@ -578,20 +664,22 @@ function drawFinal() {
 
 
 function drawFooter() {
+    const S = OUTPUT_SCALE;
     ctx.fillStyle = "#333";
-    ctx.font = "18px Arial";
+    ctx.font = `${18 * S}px Arial`;
     ctx.textAlign = "center";
     const time = new Date().toLocaleString();
+    //kenang-kenangan teks lama (Expo Teknik Komputer 2026): "Expo Tekkom Undip 2026 - SMIKOLE"
     ctx.fillText(
-        "Expo Tekkom Undip 2026 - SMIKOLE",
+        "Semhas Ayam 2026",
         canvas.width / 2,
-        canvas.height - 35
+        canvas.height - 35 * S
     );
-    ctx.font = "14px Arial";
+    ctx.font = `${14 * S}px Arial`;
     ctx.fillText(
         time,
         canvas.width / 2,
-        canvas.height - 15
+        canvas.height - 15 * S
     );
     downloadFinal();
 }

@@ -28,7 +28,9 @@ const storage = multer.diskStorage({
     },
     
     filename: (req, file, cb) => {
-        cb(null, Date.now() + ".png");
+        //ekstensi ikut file aslinya (.jpg dari FE sekarang), default .png
+        const ext = path.extname(file.originalname).toLowerCase() || ".png";
+        cb(null, Date.now() + ext);
     }
 });
 
