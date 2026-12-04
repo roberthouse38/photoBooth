@@ -29,7 +29,17 @@
             <!-- left column -->
             <div class="col-md-6 text-center">
                 <h3 class="mb-3">Camera</h3>
-   
+
+                <!-- Pilih kamera: sejajar dengan toggle layout di kolom Preview.
+                     Selalu tampil supaya video & preview box tetap sejajar;
+                     kalau hanya ada 1 kamera, dropdown dinonaktifkan (lihat fillCameraList di script.js) -->
+                <div id="cameraSelectWrap" class="camera-select mb-4">
+                    <i class="bi bi-camera-video"></i>
+                    <select id="cameraSelect" aria-label="Pilih kamera">
+                        <option>Memuat kamera...</option>
+                    </select>
+                </div>
+
                 <!-- FRAME NYA -->
                 <div class="photo-wrapper">
                     <video id="video" autoplay playsinline class="rounded shadow w-100"></video>
@@ -42,12 +52,6 @@
                 <p id="cameraStatus" class="text-muted small mt-2" role="status">
                     Starting camera...
                 </p>
-
-                <!-- Pilih kamera (disembunyikan otomatis kalau perangkat hanya punya 1 kamera) -->
-                <div id="cameraSelectWrap" class="camera-select d-none">
-                    <i class="bi bi-camera-video"></i>
-                    <select id="cameraSelect" aria-label="Pilih kamera"></select>
-                </div>
 
                 <!-- Tombol shutter (Capture) -->
                 <div class="mt-2">

@@ -23,7 +23,7 @@
         </nav>
     </header>
 
-    <main class="container-fluid mt-5 pt-4">
+    <main class="container-fluid mt-5 pt-4 pb-5">
         <div class="row">
             <!-- LEFT -->
             <div class="col-md-4 mb-4">
@@ -31,22 +31,24 @@
 
                 <!-- Kartu event = tombol. data-event harus sama dengan key di EVENTS (script bawah) -->
                 <div id="eventList" class="d-grid gap-3">
-                    <button class="event-card active" data-event="expo">
+                    <!-- Event lama (kenang-kenangan): foto statis dari folder image/ -->
+                    <button class="event-card" data-event="expo">
                         <span class="event-icon"><i class="bi bi-camera-fill"></i></span>
                         <span class="event-info">
-                            <span class="event-name">Expo '26</span>
+                            <span class="event-name">Expo Tekkom SMIKOLE '26</span>
                             <small class="text-muted">Expo Teknik Komputer · 22 Mei 2026</small>
                         </span>
-                        <span class="badge rounded-pill bg-primary" id="count-expo">…</span>
+                        <span class="badge rounded-pill bg-secondary">Kenangan</span>
                     </button>
 
-                    <button class="event-card" data-event="graduation">
+                    <!-- Event sekarang: foto asli dari database backend -->
+                    <button class="event-card active" data-event="semhas">
                         <span class="event-icon"><i class="bi bi-mortarboard-fill"></i></span>
                         <span class="event-info">
-                            <span class="event-name">Graduation '26</span>
-                            <small class="text-muted">Contoh hasil foto</small>
+                            <span class="event-name">Semhas Ayam '26</span>
+                            <small class="text-muted">Semhas Ayam · 4 Desember 2026</small>
                         </span>
-                        <span class="badge rounded-pill bg-secondary">Sample</span>
+                        <span class="badge rounded-pill bg-primary" id="count-live">…</span>
                     </button>
                 </div>
             </div>
@@ -125,18 +127,21 @@
         //   source "api"    -> foto asli dari database backend
         //   source "static" -> foto contoh dari folder image/
         const EVENTS = {
+            // event lama (kenang-kenangan). Ganti isi photos dengan foto asli Expo kalau ada.
             expo: {
                 title: "Expo Teknik Komputer 2026",
-                subtitle: "Jumat, 22 Mei 2026 · Booth SMIKOLE",
-                source: "api"
-            },
-            graduation: {
-                title: "Graduation 2026",
-                subtitle: "Contoh hasil foto PhotoBooth",
+                subtitle: "Jumat, 22 Mei 2026 · Gedung Lab. Teknik Komputer Lt. 3 · Booth SMIKOLE",
                 source: "static",
                 photos: ["../image/cover.jpg", "../image/about2.jpg", "../image/what.jpg"]
+            },
+            // event sekarang: semua foto dari database (hasil tombol Download Photo)
+            semhas: {
+                title: "Semhas Ayam 2026",
+                subtitle: "Kamis, 4 Desember 2026",
+                source: "api"
             }
         };
+        const DEFAULT_EVENT = "semhas";   // event yang terbuka saat halaman Gallery dibuka
 
         const photoGallery = document.getElementById("photoGallery");
         const galleryPanel = document.getElementById("galleryPanel");
@@ -158,7 +163,7 @@
                       `Tanggal: <strong>${new Date(photo.created_at).toLocaleString("id-ID")}</strong>`
             }));
 
-            document.getElementById("count-expo").textContent = apiPhotos.length + " foto";
+            document.getElementById("count-live").textContent = apiPhotos.length + " foto";
             return apiPhotos;
         }
 
@@ -214,7 +219,7 @@
                 renderCollage(await getEventItems(event));
             } catch (error) {
                 console.error(error);
-                if (event.source === "api") document.getElementById("count-expo").textContent = "offline";
+                if (event.source === "api") document.getElementById("count-live").textContent = "offline";
                 showMessage("Gagal memuat gallery. Pastikan backend server sudah berjalan!", "text-danger");
             }
 
@@ -236,7 +241,7 @@
             card.addEventListener("click", () => selectEvent(card.dataset.event));
         });
 
-        document.addEventListener("DOMContentLoaded", () => selectEvent("expo"));
+        document.addEventListener("DOMContentLoaded", () => selectEvent(DEFAULT_EVENT));
     </script>
 </html>
 

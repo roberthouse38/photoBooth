@@ -140,8 +140,9 @@ async function fillCameraList(activeId) {
     const devices = await navigator.mediaDevices.enumerateDevices();
     const cameras = devices.filter(d => d.kind === "videoinput");
 
-    //cuma 1 kamera -> dropdown tidak perlu ditampilkan
-    cameraSelectWrap.classList.toggle("d-none", cameras.length < 2);
+    //cuma 1 kamera -> dropdown tetap tampil (menjaga tata letak sejajar) tapi tidak bisa dipilih
+    cameraSelect.disabled = cameras.length < 2;
+    cameraSelectWrap.classList.toggle("is-single", cameras.length < 2);
 
     cameraSelect.innerHTML = "";
     cameras.forEach((cam, i) => {

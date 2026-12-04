@@ -1,3 +1,15 @@
+/* Semua halaman: footer selalu di bawah layar (sticky footer).
+   Body jadi kolom flex, <main> mengisi sisa tinggi, jadi footer terdorong ke bawah
+   walaupun isi halaman pendek (misal Gallery dengan sedikit foto). */
+body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+body > main {
+    flex: 1 0 auto;
+}
+
 /* Halaman Index */
 
 
@@ -123,8 +135,20 @@ img {
     outline: none;
     cursor: pointer;
 }
-.camera-select.d-none {
-    display: none !important;
+/* tinggi disamakan dengan toggle layout (.pb-segmented) supaya video & preview box sejajar */
+.camera-select {
+    min-height: 41px;
+}
+/* hanya 1 kamera: tampil redup, tidak bisa dipilih */
+.camera-select.is-single {
+    opacity: 0.6;
+}
+.camera-select.is-single:hover {
+    border-color: #ced4da;
+}
+.camera-select select:disabled {
+    cursor: default;
+    appearance: none;          /* sembunyikan panah dropdown */
 }
 #faceCanvas {
     position: absolute;
