@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="1120" viewBox="0 0 360 1120">
+  <!--
+    TEMPLATE FRAME VERTICAL STRIP (ukuran 1x = 360 x 1120)
+    Export dari Figma: PNG @3x -> 1080 x 3360 -> simpan sebagai frame/frame2.png (atau frame baru)
+    Posisi sama dengan getCellLayout() di FE/script.js (margin 20, footer 60, foto 320x240).
+    HAPUS / SEMBUNYIKAN grup "GUIDES" sebelum export.
+  -->
+  <g id="GUIDES">
+    <rect id="kertas" x="0" y="0" width="360" height="1120" fill="#ffffff" stroke="#adb5bd" stroke-width="1"/>
+
+    <g id="lubang-foto (harus transparan)" fill="#ff4d6d" fill-opacity="0.18" stroke="#ff4d6d" stroke-width="1" stroke-dasharray="6 4">
+      <rect id="foto-1" x="20" y="20" width="320" height="240"/>
+      <rect id="foto-2" x="20" y="280" width="320" height="240"/>
+      <rect id="foto-3" x="20" y="540" width="320" height="240"/>
+      <rect id="foto-4" x="20" y="800" width="320" height="240"/>
+    </g>
+
+    <g id="label-foto" font-family="Arial" font-size="20" fill="#ff4d6d" text-anchor="middle">
+      <text x="180" y="145">FOTO 1</text>
+      <text x="180" y="405">FOTO 2</text>
+      <text x="180" y="665">FOTO 3</text>
+      <text x="180" y="925">FOTO 4</text>
+    </g>
+
+    <g id="zona-footer (biarkan terang)">
+      <rect id="footer" x="0" y="1060" width="360" height="60" fill="#4dabf7" fill-opacity="0.15" stroke="#4dabf7" stroke-width="1" stroke-dasharray="6 4"/>
+      <line id="baris-judul" x1="0" y1="1085" x2="360" y2="1085" stroke="#4dabf7" stroke-width="0.5"/>
+      <line id="baris-waktu" x1="0" y1="1105" x2="360" y2="1105" stroke="#4dabf7" stroke-width="0.5"/>
+      <text x="180" y="1085" font-family="Arial" font-size="18" fill="#1c7ed6" text-anchor="middle">Semhas Ayam 2026</text>
+      <text x="180" y="1105" font-family="Arial" font-size="14" fill="#1c7ed6" text-anchor="middle">03/12/2026 06.51.00</text>
+    </g>
+  </g>
+</svg>

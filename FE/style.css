@@ -96,6 +96,36 @@ img {
     aspect-ratio: 4 / 3;
     object-fit: cover;
 }
+/* Kamera depan / webcam: tampilan live seperti cermin (hasil foto tetap normal) */
+#video.mirrored {
+    transform: scaleX(-1);
+}
+
+/* Dropdown pilih kamera */
+.camera-select {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border: 1.5px solid #ced4da;
+    border-radius: 999px;
+    padding: 4px 14px;
+    background: #fff;
+    transition: border-color 0.2s ease;
+}
+.camera-select:hover {
+    border-color: #343a40;
+}
+.camera-select select {
+    border: none;
+    background: transparent;
+    font-size: 0.875rem;
+    max-width: 240px;
+    outline: none;
+    cursor: pointer;
+}
+.camera-select.d-none {
+    display: none !important;
+}
 #faceCanvas {
     position: absolute;
     inset: 0;

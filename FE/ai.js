@@ -81,6 +81,7 @@ function disableAI(){
     aiButton.classList.add("btn-outline-primary");
 
     faceCtx.clearRect(0, 0, faceCanvas.width, faceCanvas.height);
+    window.aiFace = null;   //tidak ada wajah -> foto tanpa kotak AI
     console.log("AI Disabled");
 }
 
@@ -112,7 +113,12 @@ function getBoundingBox(landmarks){
 }
 
 function drawBoundingBox(box, expression){
-    const x = box.x * faceCanvas.width;
+    //video live dicermin (class "mirrored", diatur script.js) -> posisi kotak ikut dibalik,
+    //tapi tulisannya tetap normal (tidak terbalik)
+    const mirrored = video.classList.contains("mirrored");
+    const boxX = mirrored ? 1 - box.x - box.width : box.x;
+
+    const x = boxX * faceCanvas.width;
     const y = box.y * faceCanvas.height;
     const width = box.width * faceCanvas.width;
     const height = box.height * faceCanvas.height;
@@ -252,11 +258,15 @@ function detectFace(){
                 //RESULTS
                 drawBoundingBox(box, expression);
 
+                // bagikan hasil deteksi ke script.js (dipakai untuk menggambar kotak AI di foto)
+                window.aiFace = { box, expression };
+
                 // console.log("Expression:", expression);   //debug: jalan tiap frame
             
             }
             else {
                 faceCtx.clearRect(0, 0, faceCanvas.width, faceCanvas.height);
+                window.aiFace = null;
                 // console.log("No face detected.");
             }
         }

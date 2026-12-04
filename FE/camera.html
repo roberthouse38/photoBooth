@@ -43,6 +43,12 @@
                     Starting camera...
                 </p>
 
+                <!-- Pilih kamera (disembunyikan otomatis kalau perangkat hanya punya 1 kamera) -->
+                <div id="cameraSelectWrap" class="camera-select d-none">
+                    <i class="bi bi-camera-video"></i>
+                    <select id="cameraSelect" aria-label="Pilih kamera"></select>
+                </div>
+
                 <!-- Tombol shutter (Capture) -->
                 <div class="mt-2">
                     <button id="captureBtn" class="shutter-btn" aria-label="Capture" title="Capture" disabled>

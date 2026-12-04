@@ -82,30 +82,83 @@ const FILTERS = {
   DisposableCamera: "contrast(1.3) saturate(1.4) brightness(1.05)"
 };
 
-// Akses Kamera (real-time)
+// ===== AKSES KAMERA (real-time) + PILIH KAMERA =====
+const cameraSelect = document.getElementById("cameraSelect");
+const cameraSelectWrap = document.getElementById("cameraSelectWrap");
+const CAMERA_STORAGE_KEY = "photobooth.cameraId";   //kamera terakhir diingat di localStorage
+let currentStream = null;
+
+async function startCamera(deviceId) {
+    captureBtn.disabled = true;
+    cameraStatus.textContent = "Starting camera...";
+
+    //matikan kamera lama dulu (banyak HP tidak bisa menyalakan 2 kamera sekaligus)
+    if (currentStream) {
+        currentStream.getTracks().forEach(track => track.stop());
+        currentStream = null;
+    }
+
+    //minta resolusi setinggi mungkin (4K); "ideal" = kalau tidak bisa, browser memberi yang terbaik
+    //yang didukung kamera (webcam laptop biasanya 720p, webcam USB 1080p)
+    const constraints = {
+        width: { ideal: 3840 },
+        height: { ideal: 2160 }
+    };
+    if (deviceId) constraints.deviceId = { exact: deviceId };
+
+    try {
+        currentStream = await navigator.mediaDevices.getUserMedia({ video: constraints });
+    } catch (err) {
+        //kamera yang diingat sudah tidak ada (misal webcam USB dicabut) -> pakai kamera default
+        if (deviceId && (err.name === "OverconstrainedError" || err.name === "NotFoundError")) {
+            localStorage.removeItem(CAMERA_STORAGE_KEY);
+            return startCamera();
+        }
+        cameraStatus.textContent = "Camera access denied. Check your browser permissions.";
+        console.error(err);
+        return;
+    }
+
+    video.srcObject = currentStream;
+    const track = currentStream.getVideoTracks()[0];
+    const settings = track.getSettings();
+
+    //cermin (mirror) hanya di tampilan live untuk kamera depan / webcam.
+    //Kamera belakang HP ("environment") tidak dicermin. Hasil foto tetap normal (tidak terbalik).
+    video.classList.toggle("mirrored", settings.facingMode !== "environment");
+
+    //tampilkan resolusi yang benar-benar didapat dari kamera
+    cameraStatus.textContent = `Camera ready (${settings.width}×${settings.height}).`;
+    captureBtn.disabled = false;
+
+    if (settings.deviceId) localStorage.setItem(CAMERA_STORAGE_KEY, settings.deviceId);
+    await fillCameraList(settings.deviceId);
+}
+
+//isi dropdown dengan semua kamera. Nama kamera baru tersedia SETELAH izin kamera diberikan.
+async function fillCameraList(activeId) {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const cameras = devices.filter(d => d.kind === "videoinput");
+
+    //cuma 1 kamera -> dropdown tidak perlu ditampilkan
+    cameraSelectWrap.classList.toggle("d-none", cameras.length < 2);
+
+    cameraSelect.innerHTML = "";
+    cameras.forEach((cam, i) => {
+        const option = document.createElement("option");
+        option.value = cam.deviceId;
+        option.textContent = cam.label || `Kamera ${i + 1}`;
+        option.selected = cam.deviceId === activeId;
+        cameraSelect.appendChild(option);
+    });
+}
+
+cameraSelect.addEventListener("change", () => startCamera(cameraSelect.value));
+
 if (!navigator.mediaDevices?.getUserMedia) {
     cameraStatus.textContent = "This browser does not support camera access.";
 } else {
-    //minta resolusi setinggi mungkin (4K); "ideal" = kalau tidak bisa, browser memberi yang terbaik
-    //yang didukung kamera (webcam laptop biasanya 720p, webcam USB 1080p)
-    navigator.mediaDevices.getUserMedia({
-        video: {
-            width: { ideal: 3840 },
-            height: { ideal: 2160 }
-        }
-    })
-    .then(stream => {
-        video.srcObject = stream;
-        captureBtn.disabled = false;
-
-        //tampilkan resolusi yang benar-benar didapat dari kamera
-        const { width, height } = stream.getVideoTracks()[0].getSettings();
-        cameraStatus.textContent = `Camera ready (${width}×${height}).`;
-    })
-    .catch(err => {
-        cameraStatus.textContent = "Camera access denied. Check your browser permissions.";
-        console.error(err);
-    });
+    startCamera(localStorage.getItem(CAMERA_STORAGE_KEY) || undefined);
 }
 
 // Tombol Ambil Foto (hasilnya berubah sesuai filter)
@@ -392,6 +445,28 @@ function drawImageCover(c, img, x, y, w, h) {
 }
 
 
+// Gambar kotak AI + label ekspresi ke foto (gaya sama dengan drawBoundingBox di ai.js).
+// face.box dalam angka 0-1 (relatif ke ukuran video), jadi bisa dipakai di ukuran foto berapa pun.
+function drawFaceBox(c, face, w, h) {
+    const k = w / (faceCanvas.width || w);   //skala garis & font, mengikuti ukuran video asli
+    const x = face.box.x * w;
+    const y = face.box.y * h;
+
+    c.strokeStyle = "#00ff88";
+    c.lineWidth = 3 * k;
+    c.strokeRect(x, y, face.box.width * w, face.box.height * h);
+
+    c.font = `bold ${20 * k}px Arial`;
+    const labelH = 30 * k;
+    const padX = 10 * k;
+    const labelY = Math.max(0, y - labelH);
+    c.fillStyle = "#00ff88";
+    c.fillRect(x, labelY, c.measureText(face.expression).width + padX * 2, labelH);
+    c.fillStyle = "#000000";
+    c.textBaseline = "middle";
+    c.fillText(face.expression, x + padX, labelY + labelH / 2);
+}
+
 // fungsi simpan foto as a data
 function savePhoto() {
     //foto dari kamera 4K diperkecil ke maksimal MAX_PHOTO_WIDTH supaya hemat memori
@@ -404,15 +479,15 @@ function savePhoto() {
     const raw = makeCanvas(w, h);
     raw.getContext("2d").drawImage(canvas, 0, 0, w, h);
 
-    //versi dengan KOTAK AI, hanya dibuat kalau AI sedang aktif (ai.js memberi class btn-primary
-    //ke tombol AI saat aktif). Kalau AI mati, tidak perlu salinan kedua -> hemat memori
+    //versi dengan KOTAK AI, hanya dibuat kalau AI sedang mendeteksi wajah (window.aiFace diisi ai.js).
+    //Kotak digambar ulang di sini (bukan menyalin faceCanvas), karena tampilan live bisa dicermin
+    //sedangkan foto tidak -> posisi kotak & tulisan label tetap benar di foto.
     let boxed = null;
-    const aiActive = document.getElementById("aiToggleBtn")?.classList.contains("btn-primary");
-    if (aiActive && faceCanvas.width > 0 && faceCanvas.height > 0) {
+    if (window.aiFace) {
         boxed = makeCanvas(w, h);
         const bx = boxed.getContext("2d");
         bx.drawImage(canvas, 0, 0, w, h);
-        bx.drawImage(faceCanvas, 0, 0, w, h);
+        drawFaceBox(bx, window.aiFace, w, h);
     }
 
     //data foto (efek BELUM diterapkan, efek ditambahkan saat download)
@@ -474,7 +549,7 @@ document.querySelectorAll("[data-filter]").forEach(btn => {
         //highlight filter yang dipilih
         document.querySelectorAll("[data-filter]").forEach(b => b.classList.toggle("active", b === btn));
 
-        video.className = "rounded shadow w-100";
+        video.classList.remove("filter-grayscale", "filter-sepia");   //hapus filter lama, class "mirrored" tetap
         if (STATE.filter === "grayscale") {
             video.classList.add("filter-grayscale"); //ini di css class            
         } else if (STATE.filter === "sepia") {
@@ -500,7 +575,7 @@ resetBtn.addEventListener("click", () => {
         STATE.effects[effectName] = false;
     });
 
-    video.className = "rounded shadow w-100";
+    video.classList.remove("filter-grayscale", "filter-sepia");   //hapus filter lama, class "mirrored" tetap
     framePreview.src = "";
     document.querySelectorAll(".effect-btn").forEach(btn => {
         btn.classList.remove("active");
@@ -602,10 +677,26 @@ function downloadFinal() {
 ==================================================================== */
 
 // KODE BARU (Mengirim ke SQLite lokal + Google Drive, Tanpa download otomatis ke lokal)
+// Download file ke perangkat (laptop: folder Downloads, HP/tablet: folder Download / file manager)
+function saveToDevice(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    //beri waktu browser memulai download sebelum URL sementara dihapus dari memori
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
 async function downloadFinal() {
     // 1. Upload ke database lokal SQLite & folder uploads
     //JPEG kualitas tinggi (bukan PNG): PNG kertas 3x bisa 5-10 MB, JPEG 0.92 sekitar 1-2 MB
     canvas.toBlob(blob => {
+        // 0. Simpan file ke perangkat (folder Download), pakai blob yang sama supaya tidak encode 2x
+        saveToDevice(blob, `photobooth_${Date.now()}.jpg`);
+
         const formData = new FormData();
         formData.append("photo", blob, "photo.jpg");
         formData.append("filter", STATE.filter);
